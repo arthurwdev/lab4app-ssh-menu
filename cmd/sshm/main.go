@@ -21,10 +21,12 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"os/exec"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/mattn/go-isatty"
+	"github.com/muesli/termenv"
 
+	"github.com/arthurwdev/lab4app-ssh-menu/internal/connect"
 	"github.com/arthurwdev/lab4app-ssh-menu/internal/sshconfig"
 	"github.com/arthurwdev/lab4app-ssh-menu/internal/sysinfo"
 	"github.com/arthurwdev/lab4app-ssh-menu/internal/ui"
@@ -68,26 +70,23 @@ func run() int {
 		return 1
 	}
 
-	alias := finalModel.(ui.Model).Selected()
-	if alias == "" {
+	host, ok := finalModel.(ui.Model).Selected()
+	if !ok {
 		return 0
 	}
 
-	return connect(alias)
+	return connect.Connect(host, connect.Options{
+		ANSI: enableANSI(),
+	})
 }
 
-func connect(alias string) int {
-	cmd := exec.Command("ssh", alias)
-	cmd.Stdin = os.Stdin
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-
-	if err := cmd.Run(); err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			return exitErr.ExitCode()
-		}
-		fmt.Fprintln(os.Stderr, "sshm:", err)
-		return 1
+// enableANSI turns on escape-sequence support for stdout (needed on
+// Windows consoles) and reports whether stdout is a terminal that can use
+// it to rewrite the status line in place.
+func enableANSI() bool {
+	if !isatty.IsTerminal(os.Stdout.Fd()) && !isatty.IsCygwinTerminal(os.Stdout.Fd()) {
+		return false
 	}
-	return 0
+	_, err := termenv.EnableVirtualTerminalProcessing(termenv.NewOutput(os.Stdout))
+	return err == nil
 }

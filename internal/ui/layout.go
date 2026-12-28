@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -22,6 +23,11 @@ const (
 	curPrefix  = "▶ "
 	keyGlyphOn = "●"
 	dotGlyph   = "·"
+
+	folderIcon = "📂 "
+	treeMid    = "├─ "
+	treeLast   = "└─ "
+	treeIndent = 3 // visible width of treeMid / treeLast
 )
 
 type columns struct {
@@ -30,8 +36,9 @@ type columns struct {
 
 // computeColumns sizes every column from the actual host data (capped at
 // sensible maximums), then shrinks the most flexible columns so the table
-// fits the terminal width.
-func computeColumns(hosts []sshconfig.Host, termWidth int) columns {
+// fits the terminal width. aliasIndent is the extra width reserved in the
+// ALIAS column for the folder tree glyph (0 when the list is flat).
+func computeColumns(hosts []sshconfig.Host, termWidth, aliasIndent int) columns {
 	c := columns{
 		alias:       len("ALIAS"),
 		description: len("DESCRIPTION"),
@@ -41,13 +48,13 @@ func computeColumns(hosts []sshconfig.Host, termWidth int) columns {
 		vpn:         len("VPN"),
 	}
 	for _, h := range hosts {
-		c.alias = max(c.alias, len(h.Alias))
+		c.alias = max(c.alias, len(h.Alias)+aliasIndent)
 		c.description = max(c.description, len(h.Description))
 		c.user = max(c.user, len(h.User))
 		c.hostname = max(c.hostname, len(h.HostName))
 		c.vpn = max(c.vpn, vpnNaturalWidth(h))
 	}
-	c.alias = min(c.alias, maxAliasWidth)
+	c.alias = min(c.alias, maxAliasWidth+aliasIndent)
 	c.description = min(c.description, maxDescriptionWidth)
 	c.user = min(c.user, maxUserWidth)
 	c.hostname = min(c.hostname, maxHostnameWidth)
@@ -163,25 +170,48 @@ func renderVPNCell(h sshconfig.Host, width int, styles Styles) string {
 // renderRow renders one host as a table line. Selected rows are rendered
 // from plain (unstyled) cell text wrapped in a single Reverse style, since
 // nesting an outer style around already-styled inner text would reset the
-// outer style's attributes midway through the line.
-func renderRow(h sshconfig.Host, c columns, selected bool, styles Styles) string {
-	alias := padVisible(truncateVisible(h.Alias, c.alias), c.alias)
+// outer style's attributes midway through the line. The folder tree glyph
+// (grouped lists only) is rendered as a separate, sibling segment.
+func renderRow(r row, grouped bool, c columns, selected bool, styles Styles) string {
+	h := r.host
+	tree := ""
+	aliasWidth := c.alias
+	if grouped {
+		tree = treeMid
+		if r.last {
+			tree = treeLast
+		}
+		aliasWidth -= treeIndent
+	}
+
+	alias := padVisible(truncateVisible(h.Alias, aliasWidth), aliasWidth)
 	desc := padVisible(truncateVisible(h.Description, c.description), c.description)
 	user := padVisible(truncateVisible(h.User, c.user), c.user)
 	hostname := padVisible(truncateVisible(h.HostName, c.hostname), c.hostname)
+
+	treeCell := ""
+	if tree != "" {
+		treeCell = styles.Muted.Render(tree)
+	}
 
 	if selected {
 		key := padVisible(keyGlyph(h), c.key)
 		vpn := padVisible(vpnGlyphText(h, c.vpn), c.vpn)
 		body := strings.Join([]string{alias, desc, user, hostname, key, vpn}, separator)
-		return styles.Accent.Render(curPrefix) + styles.Selected.Render(body)
+		return styles.Accent.Render(curPrefix) + treeCell + styles.Selected.Render(body)
 	}
 
 	key := renderKeyCell(h, c.key, styles)
 	vpn := renderVPNCell(h, c.vpn, styles)
 	sep := styles.Separator.Render(separator)
 	body := strings.Join([]string{alias, desc, user, hostname, key, vpn}, sep)
-	return rowPrefix + body
+	return rowPrefix + treeCell + body
+}
+
+// renderFolderRow renders a folder header line. It is never selectable.
+func renderFolderRow(r row, styles Styles) string {
+	return rowPrefix + styles.Folder.Render(folderIcon+r.folder) +
+		styles.Muted.Render(fmt.Sprintf(" (%d)", r.count))
 }
 
 func renderHeader(version, username, hostname string, width int, styles Styles) string {
@@ -198,6 +228,9 @@ func renderHeader(version, username, hostname string, width int, styles Styles) 
 	return line + "\n " + divider
 }
 
-func renderFooter(styles Styles) string {
+func renderFooter(grouped bool, styles Styles) string {
+	if grouped {
+		return styles.Muted.Render(" ↑/↓ navigate    pgup/pgdn folder    enter connect    esc quit")
+	}
 	return styles.Muted.Render(" ↑/↓ navigate    enter connect    esc quit")
 }
