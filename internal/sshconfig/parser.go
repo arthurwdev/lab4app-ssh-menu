@@ -14,6 +14,7 @@ import (
 
 var (
 	descriptionRe = regexp.MustCompile(`(?i)^#\s*description\s*:?\s*(.+)$`)
+	folderRe      = regexp.MustCompile(`(?i)^#\s*folder\s*:?\s*(.+)$`)
 	vpnFlagRe     = regexp.MustCompile(`(?i)^#\s*vpn\s*:?\s*(true|yes|1)\s*$`)
 	vpnNameRe     = regexp.MustCompile(`(?i)^#\s*vpn[\s_-]*name\s*:?\s*(.+)$`)
 )
@@ -238,6 +239,10 @@ func applyComments(h *Host, comments []string) {
 		}
 		if m := descriptionRe.FindStringSubmatch(c); m != nil {
 			h.Description = strings.TrimSpace(m[1])
+			continue
+		}
+		if m := folderRe.FindStringSubmatch(c); m != nil {
+			h.Folder = strings.TrimSpace(m[1])
 			continue
 		}
 	}

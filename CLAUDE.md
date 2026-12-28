@@ -28,17 +28,28 @@ This project is intended to go open source. Keep that in mind for licensing head
 
 - `Host` blocks with wildcard patterns (`*`, `?`) are never listed as selectable hosts; they only contribute inherited values.
 - Effective values (`HostName`, `User`, `IdentityFile` presence) are resolved by scanning **all** blocks in file order and applying OpenSSH's real precedence: **first value found for a key wins**. This means a `Host *` block placed *before* a specific host in the file will shadow that host's own directive — this is correct, intentional, and mirrors real `ssh` behavior. Test fixtures in `internal/sshconfig/testdata/` deliberately put `Host *` last to reflect best practice.
-- `Description`, `VPN`, and `VPN Name` are read **only** from comments inside the literal host's own block — never inherited from wildcard blocks.
-- Comment formats are matched case-insensitively with an optional colon: `# Description ...`, `# VPN: true` (or `yes`/`1`), `# VPN Name: ...`. A `VPN Name` comment implies `VPN: true` even without an explicit `# VPN: true` line.
+- `Description`, `Folder`, `VPN`, and `VPN Name` are read **only** from comments inside the literal host's own block — never inherited from wildcard blocks. They are comments (not directives) because `ssh` rejects unknown directives.
+- Comment formats are matched case-insensitively with an optional colon: `# Description ...`, `# Folder ...`, `# VPN: true` (or `yes`/`1`), `# VPN Name: ...`. A `VPN Name` comment implies `VPN: true` even without an explicit `# VPN: true` line.
 - `Include` is supported (glob + `~` expansion), expanded in place at the point it appears, with cycle protection via a visited-files set.
 - `HostName` falls back to the alias itself when not explicitly set (matches real `ssh` behavior).
 - Multiple aliases on one `Host` line (`Host a b`) produce one row per alias, sharing the same effective values.
 
 ## `internal/ui` rendering notes
 
+- `rows.go` builds the displayed list (`listing`): hosts sorted alphabetically (case-insensitive) and, when at least one host has a `Folder`, grouped under folder header rows. Folders are sorted alphabetically with `Others` (hosts without a folder, plus a folder explicitly named "Others") always last. With no folders at all the list is flat (no header rows, no PgUp/PgDn hint).
+- The cursor is an index into `listing.hostRows`, so it can never land on a folder row. Up/Down and PgUp/PgDn (folder jumps) all wrap around. When the cursor is on the first host of a folder, scrolling keeps the folder header visible.
+- The folder tree glyph (`├─ ` / `└─ `) is part of the ALIAS column width and is rendered as a separate sibling segment before the selected row's `Reverse` style — never nested inside it.
+
 - Row rendering avoids nesting one lipgloss `Style.Render()` call inside another: an inner style's trailing reset code would also clear the outer style's attributes mid-line. Selected rows are built from **plain, unstyled** cell text and wrapped in a single `Reverse(true)` style; unstyled columns are never pre-styled before that wrap. See the comment on `renderRow` in `internal/ui/layout.go` before changing this.
 - `ui.New()` seeds a `defaultWidth` (80) and computes columns immediately, so the very first frame isn't blank before bubbletea's first real `WindowSizeMsg` arrives.
 - Colors use `lipgloss.AdaptiveColor` so the menu stays readable in both light and dark terminal themes.
+
+## `internal/connect`
+
+- `Connect` prints `Connecting to <alias> (<user>@<hostname>)...`, then runs `ssh -o ConnectTimeout=5 -o ConnectionAttempts=1 <alias>` with stdin/stdout attached to the terminal. Only timeouts are retried (5 attempts); the status line is rewritten in place with `(retrying N/5)` using ANSI cursor-up when stdout is a terminal (VT processing is enabled on Windows via `termenv`), otherwise a new line is printed.
+- ssh's stderr goes through `stderrFilter`: it passes text through immediately (so password/host-key prompts are never delayed), except lines starting with `ssh: connect to host` / `ssh: Could not resolve hostname`, which are hidden and summarized by `sshm` itself.
+- Failures are classified only from errors that happen **before** a session starts (`classifyLine`). An exit code 255 from a session that already ran (e.g. `client_loop: ... Connection timed out` after a network drop) is returned as-is and never retried.
+- Tests inject a fake `Runner`; no real `ssh` is needed.
 
 ## Windows icon pipeline
 

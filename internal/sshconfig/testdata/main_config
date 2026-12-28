@@ -2,6 +2,7 @@ Include extra_config
 
 Host vuecorevm
     # Description Servidor Docker Core (Keycloak, DNS, Nginx e Grafana)
+    # Folder: Vuepay
     # VPN: true
     # VPN Name: OpenVPN Vuepay | Azure VPN PD Case | OpenVPN PD Case
     HostName 10.10.2.4
@@ -13,6 +14,7 @@ Host no-comments
 
 Host web-a web-b
     # Description Shared block with two aliases
+    # folder Web servers
     User www
 
 Host bastion-*

@@ -9,6 +9,7 @@ package sshconfig
 type Host struct {
 	Alias       string // the literal alias used to run "ssh <Alias>"
 	Description string // from a "# Description ..." comment inside the block
+	Folder      string // from a "# Folder ..." comment inside the block, empty if not set
 	HostName    string // resolved HostName, or Alias itself if not set
 	User        string // resolved User, empty if not set
 	UseKey      bool   // true if an IdentityFile is effectively set

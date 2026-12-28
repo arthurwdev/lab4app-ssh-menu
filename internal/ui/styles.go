@@ -14,6 +14,7 @@ type Styles struct {
 	Accent       lipgloss.Style
 	Selected     lipgloss.Style
 	Separator    lipgloss.Style
+	Folder       lipgloss.Style
 }
 
 // NewStyles builds the default style set.
@@ -32,5 +33,6 @@ func NewStyles() Styles {
 		Accent:       lipgloss.NewStyle().Foreground(accent).Bold(true),
 		Selected:     lipgloss.NewStyle().Reverse(true),
 		Separator:    lipgloss.NewStyle().Foreground(muted),
+		Folder:       lipgloss.NewStyle().Bold(true),
 	}
 }

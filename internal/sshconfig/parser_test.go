@@ -59,6 +59,9 @@ func TestLoad_BuildsExpectedHosts(t *testing.T) {
 		if h.Description != wantDesc {
 			t.Errorf("Description = %q, want %q", h.Description, wantDesc)
 		}
+		if h.Folder != "Vuepay" {
+			t.Errorf("Folder = %q, want Vuepay", h.Folder)
+		}
 		wantVPNName := "OpenVPN Vuepay | Azure VPN PD Case | OpenVPN PD Case"
 		if h.VPNName != wantVPNName {
 			t.Errorf("VPNName = %q, want %q", h.VPNName, wantVPNName)
@@ -76,7 +79,7 @@ func TestLoad_BuildsExpectedHosts(t *testing.T) {
 		if h.UseKey {
 			t.Errorf("UseKey = true, want false")
 		}
-		if h.Description != "" || h.VPN {
+		if h.Description != "" || h.VPN || h.Folder != "" {
 			t.Errorf("expected no description/VPN, got %+v", h)
 		}
 	})
@@ -89,6 +92,9 @@ func TestLoad_BuildsExpectedHosts(t *testing.T) {
 		}
 		if a.User != "www" || b.User != "www" {
 			t.Errorf("User not applied to both aliases: a=%q b=%q", a.User, b.User)
+		}
+		if a.Folder != "Web servers" || b.Folder != "Web servers" {
+			t.Errorf("Folder not applied to both aliases (lowercase, no colon): a=%q b=%q", a.Folder, b.Folder)
 		}
 		if a.Description != "Shared block with two aliases" {
 			t.Errorf("Description = %q", a.Description)
